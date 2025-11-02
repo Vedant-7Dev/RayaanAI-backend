@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SupportBot</title>
+  <style>
+    /* Page background */
+    body {
+      background: linear-gradient(135deg, #1f1c2c, #928dab);
+      font-family: 'Poppins', Arial, sans-serif;
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    /* Chat container */
+    .chat-box {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      width: 400px;
+      max-width: 95vw;
+      height: 600px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .chat-header {
+      display:flex;
+      align-items:center;
+      gap:12px;
+      margin-bottom:10px;
+    }
+    .logo {
+      width:40px;height:40px;border-radius:10px;background:linear-gradient(90deg,#6a11cb,#2575fc);
+      display:flex;align-items:center;justify-content:center;font-weight:bold;
+      box-shadow:0 4px 12px rgba(0,0,0,0.3);
+    }
+    .title { font-size:18px;font-weight:600; }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      margin-bottom: 12px;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      padding-right:6px;
+    }
+
+    .message {
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin: 6px 0;
+      max-width: 80%;
+      word-wrap:break-word;
+      line-height:1.35;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+    .user { background: linear-gradient(90deg,#4e54c8,#8f94fb); margin-left: auto; color: white; border-bottom-right-radius:2px; }
+    .bot { background: rgba(0,0,0,0.45); margin-right: auto; color: #f1f1f1; border-bottom-left-radius:2px; }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .input-row input {
+      border: none;
+      padding: 10px;
+      border-radius: 10px;
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      color: white;
+      outline: none;
+      font-size: 15px;
+    }
+    .input-row button {
+      background: linear-gradient(90deg,#6a11cb,#2575fc);
+      border: none;
+      color: white;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      box-shadow: 0 6px 12px rgba(37,117,252,0.18);
+    }
+    .input-row button:active { transform: translateY(1px); }
+
+    /* simple typing indicator */
+    .typing { font-size:13px; color: #dfe7ff88; padding-left:6px; }
+  </style>
+</head>
+<body>
+  <div class="chat-box" role="application" aria-label="Support chat">
+    <div class="chat-header">
+      <div class="logo">SB</div>
+      <div>
+        <div class="title">RayaanAI</div>
+        <div style="font-size:12px;color:#dfe7ff88">AI customer support</div>
+      </div>
+    </div>
+
+    <div class="messages" id="messages" aria-live="polite"></div>
+
+    <div id="typing" class="typing" style="display:none">Bot is typing...</div>
+
+    <div class="input-row" style="margin-top:8px;">
+      <input id="input" type="text" placeholder="Type your message..." aria-label="Message input" />
+      <button id="send">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const messagesEl = document.getElementById('messages');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+    const typingEl = document.getElementById('typing');
+
+    // Append message helper
+    function appendMessage(sender, text) {
+      const div = document.createElement('div');
+      div.classList.add('message', sender);
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // Show temporary local bot message (for errors)
+    function appendBotError(text) {
+      appendMessage('bot', text);
+    }
+
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+      appendMessage('user', text);
+      inputEl.value = '';
+      typingEl.style.display = 'block';
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+
+        if (!res.ok) {
+          const txt = await res.text();
+          appendBotError('⚠️ Server error: ' + res.status);
+          console.error('Server responded:', res.status, txt);
+          return;
+        }
+
+        const data = await res.json();
+        appendMessage('bot', data.response);
+      } catch (err) {
+        console.error(err);
+        appendBotError('⚠️ Connection error. Is the backend running?');
+      } finally {
+        typingEl.style.display = 'none';
+      }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendMessage();
+    });
+
+    // Example greeting
+    appendMessage('bot', 'Hello! I am RayaanAI. How can I help you today?');
+  </script>
+</body>
+</html>
